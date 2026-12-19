@@ -6,8 +6,8 @@ the VIA raw HID interface (`usagePage 0xFF60`).
 - **Lighting:** brightness, effect (22 stock modes + the custom **Grêmio** mode 23),
   speed and color — apply and save to EEPROM. Hex color field and **live preview**
   (RAM) while you edit; **Apply & save** persists. The color's brightness value
-  drives the brightness slider (`#000000` = off). In the Grêmio effect the blue
-  band follows the color picker; the white is warm and the black is fixed.
+  drives the brightness slider (`#000000` = off). In the Grêmio effect the three
+  bands are shades of the selected blue (light, base, deep); no white/black bands.
 - **Shortcuts:** visual keymap editor for 4 layers (Mac base/Fn, Win base/Fn),
   keycode search and write with readback.
 - **Battery:** percentage, bar and voltage (mV) through the firmware's custom VIA channel.
@@ -71,11 +71,12 @@ src-tauri/target/release/bundle/dmg/
 
 ## Grêmio effect (mode 23)
 
-Custom firmware only. Diagonal blue/black/white bands scroll across the matrix.
-The blue band follows the color picker (hue/sat plus the brightness slider);
-white and black are fixed. Select effect `23`, pick the blue, then **Apply**
-(RAM) or **Apply & save** (EEPROM). A DFU firmware flash resets the VIA EEPROM,
-so reapply and save after flashing.
+Custom firmware only. Three diagonal bands in shades of the selected blue
+(light, base, deep) scroll across the matrix. The color picker sets the base
+blue (hue/sat plus the brightness slider); the effect derives the lighter
+(sat 2/3) and deeper (value 3/5) blues. Select effect `23`, pick the base blue,
+then **Apply** (RAM) or **Apply & save** (EEPROM). A DFU firmware flash resets
+the VIA EEPROM, so reapply and save after flashing.
 
 ## CLI
 
