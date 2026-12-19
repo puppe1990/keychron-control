@@ -95,7 +95,15 @@ input[type="color"] {
   width: 72px; height: 38px; padding: 2px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--card-2); cursor: pointer;
 }
-input[type="search"], select {
+.color-row { display: flex; align-items: center; gap: 10px; }
+#color-hex {
+  width: 132px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  font-variant-numeric: tabular-nums;
+}
+input[type="search"], input[type="text"], select {
   background: #10141a; color: var(--text);
   border: 1px solid var(--line); border-radius: 8px;
   padding: 9px 10px; font-size: 13px; width: 100%;

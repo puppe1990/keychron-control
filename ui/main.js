@@ -320,7 +320,9 @@ function applyRgbToControls(rgb) {
   $("brightness").value = rgb.brightness;
   $("speed").value = rgb.speed;
   $("effect").value = String(rgb.effect);
-  $("color").value = hueSatToHex(rgb.hue, rgb.sat);
+  const color = hueSatToHex(rgb.hue, rgb.sat);
+  $("color").value = color;
+  $("color-hex").value = color.toUpperCase();
   updateRangeLabels();
 }
 
@@ -348,7 +350,7 @@ function rgbEquals(a, b) {
 
 function rgbControlsFocused() {
   const el = document.activeElement;
-  return el && ["brightness", "effect", "speed", "color"].includes(el.id);
+  return el && ["brightness", "effect", "speed", "color", "color-hex"].includes(el.id);
 }
 
 async function pollRgb() {
@@ -362,6 +364,33 @@ async function pollRgb() {
     }
   } catch {
     // Disconnected keyboard: the status poll reports it.
+  }
+}
+
+let liveTimer = 0;
+
+function scheduleRgbPreview() {
+  state.rgbDirty = true;
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(runRgbPreview, 120);
+}
+
+async function runRgbPreview() {
+  clearTimeout(liveTimer);
+  liveTimer = 0;
+  const [hue, sat] = hexToHueSat($("color").value);
+  const patch = {
+    brightness: Number($("brightness").value),
+    effect: Number($("effect").value),
+    speed: Number($("speed").value),
+    hue,
+    sat,
+  };
+  try {
+    state.rgb = await call("rgb_set", { patch });
+    setMsg("rgb-msg", t("msg.rgbLive"), true);
+  } catch (e) {
+    setMsg("rgb-msg", t("msg.rgbFail", { message: e.message }));
   }
 }
 
@@ -627,19 +656,38 @@ async function init() {
   buildKeyboard();
   setupTabs();
 
-  const markRgbDirty = () => {
-    state.rgbDirty = true;
-  };
   $("brightness").oninput = () => {
     updateRangeLabels();
-    markRgbDirty();
+    scheduleRgbPreview();
   };
   $("speed").oninput = () => {
     updateRangeLabels();
-    markRgbDirty();
+    scheduleRgbPreview();
   };
-  $("effect").onchange = markRgbDirty;
-  $("color").oninput = markRgbDirty;
+  $("effect").onchange = scheduleRgbPreview;
+  $("color").oninput = () => {
+    $("color-hex").value = $("color").value.toUpperCase();
+    scheduleRgbPreview();
+  };
+  $("color-hex").oninput = () => {
+    const m = $("color-hex").value.trim().replace(/^#/, "");
+    if (/^[0-9a-fA-F]{6}$/.test(m)) {
+      $("color").value = `#${m.toLowerCase()}`;
+      scheduleRgbPreview();
+    } else {
+      state.rgbDirty = true;
+    }
+  };
+  $("color-hex").onblur = () => {
+    const m = $("color-hex").value.trim().replace(/^#/, "");
+    if (/^[0-9a-fA-F]{6}$/.test(m)) {
+      $("color-hex").value = `#${m.toUpperCase()}`;
+      $("color").value = `#${m.toLowerCase()}`;
+      scheduleRgbPreview();
+    } else {
+      $("color-hex").value = $("color").value.toUpperCase();
+    }
+  };
   $("apply-rgb").onclick = () => applyRgb(false);
   $("save-rgb").onclick = () => applyRgb(true);
   $("apply-key").onclick = applyKey;

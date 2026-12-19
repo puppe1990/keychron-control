@@ -4,8 +4,9 @@ Desktop app built with **Tauri 2** to control the Keychron K3 Pro ANSI RGB over
 the VIA raw HID interface (`usagePage 0xFF60`).
 
 - **Lighting:** brightness, effect (22 stock modes + the custom **Grêmio** mode 23),
-  speed and color — apply and save to EEPROM. In the Grêmio effect the blue band
-  follows the color picker; white and black are fixed.
+  speed and color — apply and save to EEPROM. Hex color field and **live preview**
+  (RAM) while you edit; **Apply & save** persists. In the Grêmio effect the blue
+  band follows the color picker; the white is warm and the black is fixed.
 - **Shortcuts:** visual keymap editor for 4 layers (Mac base/Fn, Win base/Fn),
   keycode search and write with readback.
 - **Battery:** percentage, bar and voltage (mV) through the firmware's custom VIA channel.
@@ -58,6 +59,8 @@ src-tauri/target/release/bundle/dmg/
 - The RGB state is polled every 1.5 s so changes made with the keyboard's own
   keys show up in the app. Polling pauses while a control is focused and while
   the form is dirty, so a color/effect you are editing is not overwritten.
+- Lighting edits are previewed live (debounced `rgb_set`, RAM only). The hex
+  field accepts `#RRGGBB` or `RRGGBB`; the color input syncs both ways.
 - A dedicated HID worker thread keeps `HidApi`/device open; async Tauri commands
   (`spawn_blocking`) send jobs to it. This avoids re-enumerating HID on every
   call (which crashed inside hidapi on macOS).
