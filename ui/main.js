@@ -24,6 +24,7 @@ const EFFECTS = [
   [20, "Reactive Multinexus"],
   [21, "Splash"],
   [22, "Solid Splash"],
+  [23, "Grêmio"],
 ];
 
 const CATALOG = [];
@@ -225,6 +226,7 @@ const state = {
   dump: null,
   selected: null,
   rgb: null,
+  rgbDirty: false,
   lastKeyValue: null,
 };
 
@@ -352,7 +354,7 @@ function rgbControlsFocused() {
 async function pollRgb() {
   // VIA has no push events for lighting: poll the device state so changes made
   // with the keyboard's own keys (Fn+Q/Fn+W/...) show up in the app.
-  if (rgbControlsFocused()) return;
+  if (state.rgbDirty || rgbControlsFocused()) return;
   try {
     const rgb = await call("rgb_get");
     if (!rgbEquals(state.rgb, rgb)) {
@@ -375,6 +377,7 @@ async function applyRgb(save) {
   };
   try {
     const rgb = await call("rgb_set", { patch });
+    state.rgbDirty = false;
     applyRgbToControls(rgb);
     setMsg("rgb-msg", save ? t("msg.rgbSaved") : t("msg.rgbApplied"), true);
   } catch (e) {
@@ -624,8 +627,19 @@ async function init() {
   buildKeyboard();
   setupTabs();
 
-  $("brightness").oninput = updateRangeLabels;
-  $("speed").oninput = updateRangeLabels;
+  const markRgbDirty = () => {
+    state.rgbDirty = true;
+  };
+  $("brightness").oninput = () => {
+    updateRangeLabels();
+    markRgbDirty();
+  };
+  $("speed").oninput = () => {
+    updateRangeLabels();
+    markRgbDirty();
+  };
+  $("effect").onchange = markRgbDirty;
+  $("color").oninput = markRgbDirty;
   $("apply-rgb").onclick = () => applyRgb(false);
   $("save-rgb").onclick = () => applyRgb(true);
   $("apply-key").onclick = applyKey;

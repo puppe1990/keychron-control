@@ -79,6 +79,7 @@
       "effect.20": "Reactive Multinexus",
       "effect.21": "Splash",
       "effect.22": "Solid Splash",
+      "effect.23": "Grêmio (blue/black/white)",
     },
     "pt-BR": {
       "tab.lighting": "Iluminação",
@@ -159,6 +160,7 @@
       "effect.20": "Reativo multinexus",
       "effect.21": "Respingo",
       "effect.22": "Respingo sólido",
+      "effect.23": "Grêmio (azul/preto/branco)",
     },
   };
 

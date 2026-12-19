@@ -3,7 +3,9 @@
 Desktop app built with **Tauri 2** to control the Keychron K3 Pro ANSI RGB over
 the VIA raw HID interface (`usagePage 0xFF60`).
 
-- **Lighting:** brightness, effect (22 modes), speed and color — apply and save to EEPROM.
+- **Lighting:** brightness, effect (22 stock modes + the custom **Grêmio** mode 23),
+  speed and color — apply and save to EEPROM. In the Grêmio effect the blue band
+  follows the color picker; white and black are fixed.
 - **Shortcuts:** visual keymap editor for 4 layers (Mac base/Fn, Win base/Fn),
   keycode search and write with readback.
 - **Battery:** percentage, bar and voltage (mV) through the firmware's custom VIA channel.
@@ -18,9 +20,9 @@ the VIA raw HID interface (`usagePage 0xFF60`).
 - macOS (tested). Tauri also runs on Windows/Linux; HID access uses `hidapi`.
 - Node.js 18+ and Rust (stable).
 - Keychron K3 Pro ANSI RGB.
-- For battery over VIA: custom firmware with the battery channel
-  ([keychron-k3-pro-fix](https://github.com/puppe1990/keychron-k3-pro-fix)).
-  Keymap and RGB editing also work with the stock firmware.
+- For battery, the Grêmio mode 23 and the per-LED debug channels: custom
+  firmware ([keychron-k3-pro-fix](https://github.com/puppe1990/keychron-k3-pro-fix)).
+  Keymap and the 22 stock RGB modes also work with the stock firmware.
 
 ## Run
 
@@ -51,12 +53,45 @@ src-tauri/target/release/bundle/dmg/
 - RGB: custom channel `3`; value ids `1` brightness, `2` effect, `3` speed,
   `4` color (hue/sat); `save=0x09`.
 - Battery: custom channel `0`; value `1` percentage, `2` voltage in mV (LE).
+- Debug (custom firmware, channel `0`): `3` nine per-LED PWM entries per request,
+  `4` CKLED2001 driver IDs, `5` actual driver PWM vs MCU buffer for one LED.
+- The RGB state is polled every 1.5 s so changes made with the keyboard's own
+  keys show up in the app. Polling pauses while a control is focused and while
+  the form is dirty, so a color/effect you are editing is not overwritten.
 - A dedicated HID worker thread keeps `HidApi`/device open; async Tauri commands
   (`spawn_blocking`) send jobs to it. This avoids re-enumerating HID on every
   call (which crashed inside hidapi on macOS).
 - The keymap dump only happens when the **Shortcuts** tab is opened.
 - i18n lives in `ui/i18n.js` with `en` and `pt-BR` dictionaries; the selected
   locale is stored in `localStorage`.
+
+## Grêmio effect (mode 23)
+
+Custom firmware only. Diagonal blue/black/white bands scroll across the matrix.
+The blue band follows the color picker (hue/sat plus the brightness slider);
+white and black are fixed. Select effect `23`, pick the blue, then **Apply**
+(RAM) or **Apply & save** (EEPROM). A DFU firmware flash resets the VIA EEPROM,
+so reapply and save after flashing.
+
+## CLI
+
+`viactl` is a small debug CLI built with the app:
+
+```bash
+cd src-tauri
+cargo build --release --bin viactl
+./target/release/viactl status          # protocol + layers
+./target/release/viactl rgb             # brightness/effect/speed/hue/sat
+./target/release/viactl effect 23       # switch mode (not saved)
+./target/release/viactl color 170 255   # hue/sat (170/255 = pure blue)
+./target/release/viactl save            # persist current RGB state
+./target/release/viactl leds            # 84 per-LED PWM values from the driver buffer
+./target/release/viactl drivers         # CKLED2001 IDs (0x77 and 0x74)
+./target/release/viactl pwm 74          # actual driver PWM vs MCU buffer for one LED
+./target/release/viactl battery
+./target/release/viactl key 0 0 0
+./target/release/viactl dump 0
+```
 
 ## Tests
 
@@ -65,8 +100,9 @@ cd src-tauri
 cargo test
 ```
 
-9 protocol tests with a `MockTransport` (no hardware): version, layers, keycode
-get/set, 7-chunk dump, RGB get/set and battery.
+12 protocol tests with a `MockTransport` (no hardware): version, layers, keycode
+get/set, 7-chunk dump, RGB get/set, battery, nine-LED color chunks, driver IDs
+and PWM readback.
 The `rgb_set` test caught a real bug: 4 extra reads even when hue/sat were
 already provided.
 

@@ -15,6 +15,9 @@ enum Request {
     Layers,
     RgbGet,
     RgbSet(RgbPatch),
+    LedColors(u8),
+    DriverIds,
+    PwmRead(u8),
     KeyGet { layer: u8, row: u8, col: u8 },
     KeySet { layer: u8, row: u8, col: u8, keycode: u16 },
     Dump { layer: u8 },
@@ -26,6 +29,9 @@ enum Value {
     Version(u16),
     Layers(u8),
     Rgb(RgbState),
+    LedColors(Vec<[u8; 3]>),
+    DriverIds(crate::protocol::DriverIds),
+    PwmRead(crate::protocol::PwmRead),
     Key(u16),
     Dump(Vec<Vec<u16>>),
     Battery(Battery),
@@ -185,6 +191,9 @@ fn execute(req: &Request, dev: &HidDevice) -> Result<Value, String> {
         Request::Layers => protocol::layers(&mut t).map(Value::Layers),
         Request::RgbGet => protocol::rgb_get(&mut t).map(Value::Rgb),
         Request::RgbSet(patch) => protocol::rgb_set(&mut t, patch).map(Value::Rgb),
+        Request::LedColors(start) => protocol::led_colors(&mut t, *start).map(Value::LedColors),
+        Request::DriverIds => protocol::driver_ids(&mut t).map(Value::DriverIds),
+        Request::PwmRead(index) => protocol::pwm_read(&mut t, *index).map(Value::PwmRead),
         Request::KeyGet { layer, row, col } => {
             protocol::get_keycode(&mut t, *layer, *row, *col).map(Value::Key)
         }
@@ -256,6 +265,27 @@ pub fn rgb_get() -> Result<RgbState, String> {
 pub fn rgb_set(patch: &RgbPatch) -> Result<RgbState, String> {
     match request(Request::RgbSet(patch.clone()))? {
         Value::Rgb(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn led_colors(start: u8) -> Result<Vec<[u8; 3]>, String> {
+    match request(Request::LedColors(start))? {
+        Value::LedColors(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn driver_ids() -> Result<crate::protocol::DriverIds, String> {
+    match request(Request::DriverIds)? {
+        Value::DriverIds(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn pwm_read(index: u8) -> Result<crate::protocol::PwmRead, String> {
+    match request(Request::PwmRead(index))? {
+        Value::PwmRead(v) => Ok(v),
         _ => Err("resposta inesperada".into()),
     }
 }

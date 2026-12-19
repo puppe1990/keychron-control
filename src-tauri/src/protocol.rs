@@ -23,6 +23,21 @@ pub struct RgbPatch {
     pub save: Option<bool>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct DriverIds {
+    pub status1: u8,
+    pub id1: u8,
+    pub status2: u8,
+    pub id2: u8,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct PwmRead {
+    pub status: [u8; 3],
+    pub actual: [u8; 3],
+    pub buffer: [u8; 3],
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Battery {
     pub percent: u8,
@@ -154,6 +169,41 @@ pub fn rgb_set(t: &mut impl Transport, patch: &RgbPatch) -> Result<RgbState, Str
         t.send(&[0x09, 0x03])?;
     }
     rgb_get(t)
+}
+
+pub fn led_colors(t: &mut impl Transport, start: u8) -> Result<Vec<[u8; 3]>, String> {
+    let r = t.send(&[0x08, 0x00, 0x03, start])?;
+    if r.len() < 30 {
+        return Err("resposta curta".into());
+    }
+    Ok((0..9)
+        .map(|n| [r[3 + n * 3], r[4 + n * 3], r[5 + n * 3]])
+        .collect())
+}
+
+pub fn driver_ids(t: &mut impl Transport) -> Result<DriverIds, String> {
+    let r = t.send(&[0x08, 0x00, 0x04])?;
+    if r.len() < 7 {
+        return Err("resposta curta".into());
+    }
+    Ok(DriverIds {
+        status1: r[3],
+        id1: r[4],
+        status2: r[5],
+        id2: r[6],
+    })
+}
+
+pub fn pwm_read(t: &mut impl Transport, index: u8) -> Result<PwmRead, String> {
+    let r = t.send(&[0x08, 0x00, 0x05, index])?;
+    if r.len() < 12 {
+        return Err("resposta curta".into());
+    }
+    Ok(PwmRead {
+        status: [r[3], r[4], r[5]],
+        actual: [r[6], r[7], r[8]],
+        buffer: [r[9], r[10], r[11]],
+    })
 }
 
 pub fn battery(t: &mut impl Transport) -> Result<Battery, String> {
@@ -288,6 +338,54 @@ mod tests {
         assert_eq!(offsets, vec![0, 28, 56, 84, 112, 140, 168]);
         let sizes: Vec<u8> = t.sent.iter().map(|cmd| cmd[3]).collect();
         assert_eq!(sizes, vec![28, 28, 28, 28, 28, 28, 24]);
+    }
+
+    #[test]
+    fn led_colors_reads_nine_leds() {
+        let mut response = vec![0u8; 32];
+        response[0] = 0x08;
+        response[1] = 0x00;
+        response[2] = 0x03;
+        for n in 0..9 {
+            response[3 + n * 3] = 10 + n as u8;
+            response[4 + n * 3] = 20;
+            response[5 + n * 3] = 30;
+        }
+
+        let mut t = MockTransport::new(vec![response]);
+        let leds = led_colors(&mut t, 9).unwrap();
+
+        assert_eq!(leds.len(), 9);
+        assert_eq!(leds[0], [10, 20, 30]);
+        assert_eq!(leds[8], [18, 20, 30]);
+        assert_eq!(t.sent, vec![vec![0x08, 0x00, 0x03, 9]]);
+    }
+
+    #[test]
+    fn driver_ids_reads_both_drivers() {
+        let mut t = MockTransport::new(vec![vec![
+            0x08, 0x00, 0x04, 0x00, 0x8a, 0x00, 0x8a,
+        ]]);
+        let ids = driver_ids(&mut t).unwrap();
+
+        assert_eq!(ids.status1, 0);
+        assert_eq!(ids.id1, 0x8a);
+        assert_eq!(ids.status2, 0);
+        assert_eq!(ids.id2, 0x8a);
+        assert_eq!(t.sent, vec![vec![0x08, 0x00, 0x04]]);
+    }
+
+    #[test]
+    fn pwm_read_compares_driver_and_buffer() {
+        let mut t = MockTransport::new(vec![vec![
+            0x08, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x64, 0xc8, 0x00, 0x63, 0xc7,
+        ]]);
+        let p = pwm_read(&mut t, 74).unwrap();
+
+        assert_eq!(p.status, [0, 0, 0]);
+        assert_eq!(p.actual, [0x00, 0x64, 0xc8]);
+        assert_eq!(p.buffer, [0x00, 0x63, 0xc7]);
+        assert_eq!(t.sent, vec![vec![0x08, 0x00, 0x05, 74]]);
     }
 
     #[test]
