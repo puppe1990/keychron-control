@@ -1,0 +1,554 @@
+const EFFECTS = [
+  [0, "None"],
+  [1, "Solid Color"],
+  [2, "Breathing"],
+  [3, "Band Spiral Val"],
+  [4, "Cycle All"],
+  [5, "Cycle Left Right"],
+  [6, "Cycle Up Down"],
+  [7, "Rainbow Moving Chevron"],
+  [8, "Cycle Out In"],
+  [9, "Cycle Out In Dual"],
+  [10, "Cycle Pinwheel"],
+  [11, "Cycle Spiral"],
+  [12, "Dual Beacon"],
+  [13, "Rainbow Beacon"],
+  [14, "Jellybean Raindrops"],
+  [15, "Pixel Rain"],
+  [16, "Typing Heatmap"],
+  [17, "Digital Rain"],
+  [18, "Reactive Simple"],
+  [19, "Reactive Multiwide"],
+  [20, "Reactive Multinexus"],
+  [21, "Splash"],
+  [22, "Solid Splash"],
+];
+
+const CATALOG = [];
+const add = (v, n, g) => CATALOG.push({ v, n, g });
+
+add(0x0000, "— KC_NO", "Especial");
+add(0x0001, "▽ Transparente", "Especial");
+"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").forEach((ch, i) => add(0x04 + i, ch, "Letras"));
+["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].forEach((ch, i) =>
+  add(0x1e + i, ch, "Números")
+);
+[
+  ["Enter", 0x28],
+  ["Esc", 0x29],
+  ["Backspace", 0x2a],
+  ["Tab", 0x2b],
+  ["Espaço", 0x2c],
+  ["-", 0x2d],
+  ["=", 0x2e],
+  ["[", 0x2f],
+  ["]", 0x30],
+  ["\\", 0x31],
+  [";", 0x33],
+  ["'", 0x34],
+  ["`", 0x35],
+  [",", 0x36],
+  [".", 0x37],
+  ["/", 0x38],
+  ["Caps Lock", 0x39],
+  ["PrtSc", 0x46],
+  ["Scroll Lock", 0x47],
+  ["Pause", 0x48],
+  ["Insert", 0x49],
+  ["Home", 0x4a],
+  ["PgUp", 0x4b],
+  ["Delete", 0x4c],
+  ["End", 0x4d],
+  ["PgDn", 0x4e],
+  ["→", 0x4f],
+  ["←", 0x50],
+  ["↓", 0x51],
+  ["↑", 0x52],
+].forEach(([n, v]) => add(v, n, "Básico"));
+
+[
+  ["Ctrl esq.", 0xe0],
+  ["Shift esq.", 0xe1],
+  ["Alt/Option esq.", 0xe2],
+  ["Cmd/Win esq.", 0xe3],
+  ["Ctrl dir.", 0xe4],
+  ["Shift dir.", 0xe5],
+  ["Alt/Option dir.", 0xe6],
+  ["Cmd/Win dir.", 0xe7],
+].forEach(([n, v]) => add(v, n, "Modificadores"));
+
+for (let i = 0; i < 12; i++) add(0x3a + i, `F${i + 1}`, "Função");
+
+[
+  ["Mudo", 0xa8],
+  ["Volume +", 0xa9],
+  ["Volume −", 0xaa],
+  ["Próxima faixa", 0xab],
+  ["Faixa anterior", 0xac],
+  ["Play/Pause", 0xae],
+  ["Brilho +", 0xbd],
+  ["Brilho −", 0xbe],
+].forEach(([n, v]) => add(v, n, "Mídia / Sistema"));
+
+[
+  ["Mission Control", 0x5f84],
+  ["Launchpad", 0x5f85],
+  ["Task View", 0x5f86],
+  ["File Explorer", 0x5f87],
+  ["Screenshot", 0x5f88],
+  ["BT Host 1", 0x5f8b],
+  ["BT Host 2", 0x5f8c],
+  ["BT Host 3", 0x5f8d],
+].forEach(([n, v]) => add(v, n, "Keychron"));
+
+[
+  ["RGB Toggle", 0x5cc2],
+  ["RGB Mode", 0x5cc3],
+  ["RGB Mode Reverse", 0x5cc4],
+  ["Hue +", 0x5cc5],
+  ["Hue −", 0x5cc6],
+  ["Saturation +", 0x5cc7],
+  ["Saturation −", 0x5cc8],
+  ["RGB Brilho +", 0x5cc9],
+  ["RGB Brilho −", 0x5cca],
+  ["RGB Speed +", 0x5ccb],
+  ["RGB Speed −", 0x5ccc],
+].forEach(([n, v]) => add(v, n, "RGB"));
+
+[
+  ["MO(0)", 0x5220],
+  ["MO(1) Fn", 0x5221],
+  ["MO(2)", 0x5222],
+  ["MO(3) Fn", 0x5223],
+].forEach(([n, v]) => add(v, n, "Camadas"));
+
+[
+  ["LOpt", 0x7e00],
+  ["ROpt", 0x7e01],
+  ["LCmd", 0x7e02],
+  ["RCmd", 0x7e03],
+  ["Task", 0x7e04],
+  ["File", 0x7e05],
+  ["Screenshot (custom)", 0x7e06],
+  ["Cortana", 0x7e07],
+  ["Siri", 0x7e08],
+  ["BT Host 1 (custom)", 0x7e09],
+  ["BT Host 2 (custom)", 0x7e0a],
+  ["BT Host 3 (custom)", 0x7e0b],
+  ["Battery Level", 0x7e0c],
+].forEach(([n, v]) => add(v, n, "Custom"));
+
+const KEY_NAMES = new Map();
+for (const k of CATALOG) KEY_NAMES.set(k.v, k.n);
+
+function keyName(v) {
+  if (v === 0x0000) return "—";
+  if (v === 0x0001) return "▽";
+  return KEY_NAMES.get(v) ?? `0x${v.toString(16).padStart(4, "0")}`;
+}
+
+function range(a, b) {
+  const out = [];
+  for (let i = a; i <= b; i++) out.push(i);
+  return out;
+}
+
+const LAYOUT = [
+  range(0, 15).map((c) => ({ r: 0, c, w: 1 })),
+  [...range(0, 12).map((c) => ({ r: 1, c, w: 1 })), { r: 1, c: 13, w: 2 }, { r: 1, c: 15, w: 1 }],
+  [
+    { r: 2, c: 0, w: 1.5 },
+    ...range(1, 12).map((c) => ({ r: 2, c, w: 1 })),
+    { r: 2, c: 13, w: 1.5 },
+    { r: 2, c: 15, w: 1 },
+  ],
+  [
+    { r: 3, c: 0, w: 1.75 },
+    ...range(1, 11).map((c) => ({ r: 3, c, w: 1 })),
+    { r: 3, c: 13, w: 2.25 },
+    { r: 3, c: 15, w: 1 },
+  ],
+  [
+    { r: 4, c: 0, w: 2.25 },
+    ...range(2, 11).map((c) => ({ r: 4, c, w: 1 })),
+    { r: 4, c: 13, w: 1.75 },
+    { r: 4, c: 14, w: 1 },
+    { r: 4, c: 15, w: 1 },
+  ],
+  [
+    { r: 5, c: 0, w: 1.25 },
+    { r: 5, c: 1, w: 1.25 },
+    { r: 5, c: 2, w: 1.25 },
+    { r: 5, c: 6, w: 6.25 },
+    { r: 5, c: 10, w: 1 },
+    { r: 5, c: 11, w: 1 },
+    { r: 5, c: 12, w: 1 },
+    { r: 5, c: 13, w: 1 },
+    { r: 5, c: 14, w: 1 },
+    { r: 5, c: 15, w: 1 },
+  ],
+];
+
+const LAYER_NAMES = ["Mac base", "Mac Fn", "Win base", "Win Fn"];
+
+const state = {
+  layer: 0,
+  dump: null,
+  selected: null,
+  rgb: null,
+  lastKeyValue: null,
+};
+
+const $ = (id) => document.getElementById(id);
+
+async function call(cmd, args) {
+  if (!window.__TAURI__?.core?.invoke) {
+    throw new Error("API Tauri indisponível");
+  }
+  try {
+    return await window.__TAURI__.core.invoke(cmd, args);
+  } catch (e) {
+    const msg = typeof e === "string" ? e : e?.message ?? JSON.stringify(e);
+    throw new Error(msg);
+  }
+}
+
+function setMsg(el, text, ok = false) {
+  const node = typeof el === "string" ? $(el) : el;
+  if (!node) return;
+  node.textContent = text || "";
+  node.className = "msg" + (text ? (ok ? " ok" : " err") : "");
+}
+
+function setStatus(connected, text) {
+  const s = $("status");
+  s.className = "status " + (connected ? "ok" : "err");
+  $("status-text").textContent = text;
+}
+
+async function refreshStatus() {
+  try {
+    const s = await call("status");
+    setStatus(
+      true,
+      `conectado · VIA v${s.protocol} · ${s.layers} layer${s.layers === 1 ? "" : "s"}`
+    );
+  } catch (e) {
+    setStatus(false, `desconectado — ${e.message}`);
+  }
+}
+
+/* ----------------------------- RGB ----------------------------- */
+
+function hsvToRgb(h, s, v) {
+  const c = v * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v - c;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) [r, g, b] = [c, x, 0];
+  else if (h < 120) [r, g, b] = [x, c, 0];
+  else if (h < 180) [r, g, b] = [0, c, x];
+  else if (h < 240) [r, g, b] = [0, x, c];
+  else if (h < 300) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [r + m, g + m, b + m].map((n) => Math.round(n * 255));
+}
+
+function rgbToHsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = 60 * (((g - b) / d) % 6);
+    else if (max === g) h = 60 * ((b - r) / d + 2);
+    else h = 60 * ((r - g) / d + 4);
+  }
+  if (h < 0) h += 360;
+  return [h, max === 0 ? 0 : d / max, max];
+}
+
+function hueSatToHex(hue, sat) {
+  const [r, g, b] = hsvToRgb((hue / 255) * 360, sat / 255, 1);
+  return `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function hexToHueSat(hex) {
+  const m = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16));
+  const [h, s] = rgbToHsv(r, g, b);
+  return [Math.round((h / 360) * 255), Math.round(s * 255)];
+}
+
+function updateRangeLabels() {
+  $("brightness-val").textContent = $("brightness").value;
+  $("speed-val").textContent = $("speed").value;
+}
+
+function applyRgbToControls(rgb) {
+  state.rgb = rgb;
+  $("brightness").value = rgb.brightness;
+  $("speed").value = rgb.speed;
+  $("effect").value = String(rgb.effect);
+  $("color").value = hueSatToHex(rgb.hue, rgb.sat);
+  updateRangeLabels();
+}
+
+async function loadRgb() {
+  try {
+    const rgb = await call("rgb_get");
+    applyRgbToControls(rgb);
+    setMsg("rgb-msg", "");
+  } catch (e) {
+    setMsg("rgb-msg", `Falha ao ler RGB: ${e.message}`);
+  }
+}
+
+async function applyRgb(save) {
+  const [hue, sat] = hexToHueSat($("color").value);
+  const patch = {
+    brightness: Number($("brightness").value),
+    effect: Number($("effect").value),
+    speed: Number($("speed").value),
+    hue,
+    sat,
+    save,
+  };
+  try {
+    const rgb = await call("rgb_set", { patch });
+    applyRgbToControls(rgb);
+    setMsg("rgb-msg", save ? "Aplicado e salvo na EEPROM." : "Aplicado.", true);
+  } catch (e) {
+    setMsg("rgb-msg", `Falha: ${e.message}`);
+  }
+}
+
+function buildEffects() {
+  const select = $("effect");
+  select.innerHTML = "";
+  for (const [v, n] of EFFECTS) {
+    const o = document.createElement("option");
+    o.value = String(v);
+    o.textContent = `${v} · ${n}`;
+    select.appendChild(o);
+  }
+}
+
+/* ---------------------------- Keymap ---------------------------- */
+
+function buildLayerTabs() {
+  const box = $("layer-tabs");
+  box.innerHTML = "";
+  LAYER_NAMES.forEach((name, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${i} · ${name}`;
+    b.className = i === state.layer ? "active" : "";
+    b.onclick = async () => {
+      state.layer = i;
+      state.selected = null;
+      state.lastKeyValue = null;
+      $("apply-key").disabled = true;
+      $("key-title").textContent = "Selecione uma tecla";
+      $("key-current").textContent = "—";
+      buildLayerTabs();
+      await loadKeymap();
+    };
+    box.appendChild(b);
+  });
+}
+
+function buildKeyboard() {
+  const kb = $("keyboard");
+  kb.innerHTML = "";
+  for (const row of LAYOUT) {
+    const rowEl = document.createElement("div");
+    rowEl.className = "krow";
+    for (const k of row) {
+      const btn = document.createElement("button");
+      btn.className = "key";
+      btn.style.width = `${k.w * 44}px`;
+      btn.dataset.r = k.r;
+      btn.dataset.c = k.c;
+      btn.onclick = () => selectKey(k.r, k.c, btn);
+      rowEl.appendChild(btn);
+    }
+    kb.appendChild(rowEl);
+  }
+}
+
+function renderKeyboard() {
+  if (!state.dump) return;
+  const buttons = $("keyboard").querySelectorAll(".key");
+  for (const btn of buttons) {
+    const r = Number(btn.dataset.r);
+    const c = Number(btn.dataset.c);
+    const v = state.dump?.[r]?.[c] ?? 0xffff;
+    btn.textContent = v === 0xffff ? "?" : keyName(v);
+    btn.classList.toggle("none", v === 0x0000 || v === 0x0001);
+    if (state.selected && state.selected.r === r && state.selected.c === c) {
+      btn.classList.add("selected");
+    } else {
+      btn.classList.remove("selected");
+    }
+  }
+}
+
+async function loadKeymap() {
+  try {
+    state.dump = await call("keymap_dump", { layer: state.layer });
+    renderKeyboard();
+    if (state.selected) {
+      const v = state.dump[state.selected.r][state.selected.c];
+      state.lastKeyValue = v;
+      $("key-current").textContent = `${keyName(v)} · 0x${v
+        .toString(16)
+        .padStart(4, "0")}`;
+    }
+  } catch (e) {
+    setMsg("key-msg", `Falha ao ler o keymap: ${e.message}`);
+  }
+}
+
+function buildKeySelect(filter = "", selected = null) {
+  const select = $("key-select");
+  select.innerHTML = "";
+  const f = filter.trim().toLowerCase();
+  const groups = new Map();
+  for (const k of CATALOG) {
+    const label = `${k.n}  (0x${k.v.toString(16).padStart(4, "0")})`;
+    if (
+      f &&
+      !k.n.toLowerCase().includes(f) &&
+      !label.toLowerCase().includes(f) &&
+      !k.v.toString(16).includes(f)
+    ) {
+      continue;
+    }
+    if (!groups.has(k.g)) groups.set(k.g, []);
+    groups.get(k.g).push({ ...k, label });
+  }
+  for (const [g, items] of groups) {
+    const og = document.createElement("optgroup");
+    og.label = g;
+    for (const it of items) {
+      const o = document.createElement("option");
+      o.value = String(it.v);
+      o.textContent = it.label;
+      og.appendChild(o);
+    }
+    select.appendChild(og);
+  }
+  if (selected !== null) {
+    const has = [...select.options].some((o) => Number(o.value) === selected);
+    if (!has) {
+      const o = document.createElement("option");
+      o.value = String(selected);
+      o.textContent = `Atual · ${keyName(selected)} (0x${selected
+        .toString(16)
+        .padStart(4, "0")})`;
+      select.prepend(o);
+    }
+    select.value = String(selected);
+  }
+}
+
+function selectKey(r, c, btn) {
+  state.selected = { r, c };
+  const v = state.dump?.[r]?.[c] ?? 0xffff;
+  state.lastKeyValue = v;
+  $("key-title").textContent = `Tecla [${r}, ${c}]`;
+  $("key-current").textContent = `${keyName(v)} · 0x${v
+    .toString(16)
+    .padStart(4, "0")}`;
+  $("apply-key").disabled = false;
+  $("key-search").value = "";
+  buildKeySelect("", v);
+  renderKeyboard();
+}
+
+async function applyKey() {
+  if (!state.selected) return;
+  const value = Number($("key-select").value);
+  const { r, c } = state.selected;
+  $("apply-key").disabled = true;
+  try {
+    const readback = await call("keymap_set", {
+      layer: state.layer,
+      row: r,
+      col: c,
+      keycode: value,
+    });
+    state.dump[r][c] = readback;
+    state.lastKeyValue = readback;
+    $("key-current").textContent = `${keyName(readback)} · 0x${readback
+      .toString(16)
+      .padStart(4, "0")}`;
+    renderKeyboard();
+    setMsg("key-msg", "Keycode aplicado.", true);
+  } catch (e) {
+    setMsg("key-msg", `Falha: ${e.message}`);
+  } finally {
+    $("apply-key").disabled = false;
+  }
+}
+
+/* ---------------------------- Battery ---------------------------- */
+
+async function loadBattery() {
+  try {
+    const b = await call("battery");
+    if (!b.available) {
+      $("batt-percent").textContent = "--%";
+      $("batt-bar").style.width = "0%";
+      $("batt-meta").textContent = "—";
+      setMsg("batt-msg", "Sem leitura de bateria agora.");
+      return;
+    }
+    $("batt-percent").textContent = `${b.percent}%`;
+    const bar = $("batt-bar");
+    bar.style.width = `${Math.max(0, Math.min(100, b.percent))}%`;
+    bar.classList.toggle("low", b.percent <= 20);
+    const volts = b.millivolts ? `${(b.millivolts / 1000).toFixed(2)} V · ` : "";
+    $("batt-meta").textContent = `${volts}fonte: ${b.source}`;
+    setMsg("batt-msg", "");
+  } catch (e) {
+    setMsg("batt-msg", `Falha ao ler bateria: ${e.message}`);
+  }
+}
+
+/* ----------------------------- Init ----------------------------- */
+
+function setupTabs() {
+  document.querySelectorAll("#tabs button").forEach((btn) => {
+    btn.onclick = () => {
+      document.querySelectorAll("#tabs button").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      $(`tab-${btn.dataset.tab}`).classList.add("active");
+      if (btn.dataset.tab === "battery") loadBattery();
+      if (btn.dataset.tab === "keymap" && !state.dump) loadKeymap();
+    };
+  });
+}
+
+async function init() {
+  buildEffects();
+  buildLayerTabs();
+  buildKeyboard();
+  setupTabs();
+
+  $("brightness").oninput = updateRangeLabels;
+  $("speed").oninput = updateRangeLabels;
+  $("apply-rgb").onclick = () => applyRgb(false);
+  $("save-rgb").onclick = () => applyRgb(true);
+  $("apply-key").onclick = applyKey;
+  $("refresh-batt").onclick = loadBattery;
+  $("key-search").oninput = () =>
+    buildKeySelect($("key-search").value, state.lastKeyValue);
+  $("key-select").ondblclick = applyKey;
+
+  await Promise.allSettled([refreshStatus(), loadRgb(), loadBattery()]);
+  setInterval(refreshStatus, 10000);
+  setInterval(loadBattery, 30000);
+}
+
+window.addEventListener("DOMContentLoaded", init);

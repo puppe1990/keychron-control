@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Keychron Control</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <div class="logo">⌨</div>
+        <div>
+          <h1>Keychron Control</h1>
+          <div id="status" class="status">
+            <span class="dot"></span>
+            <span id="status-text">conectando…</span>
+          </div>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button data-tab="lighting" class="active">Iluminação</button>
+        <button data-tab="keymap">Atalhos</button>
+        <button data-tab="battery">Bateria</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="tab-lighting" class="tab active">
+        <div class="card">
+          <h2>Iluminação</h2>
+          <div class="field">
+            <label for="brightness">Brilho <span id="brightness-val" class="val"></span></label>
+            <input id="brightness" type="range" min="0" max="255" step="1" />
+          </div>
+          <div class="field">
+            <label for="effect">Efeito</label>
+            <select id="effect"></select>
+          </div>
+          <div class="field" id="speed-field">
+            <label for="speed">Velocidade <span id="speed-val" class="val"></span></label>
+            <input id="speed" type="range" min="0" max="255" step="1" />
+          </div>
+          <div class="field" id="color-field">
+            <label for="color">Cor</label>
+            <input id="color" type="color" value="#ff0000" />
+          </div>
+          <div class="actions">
+            <button id="apply-rgb" class="primary">Aplicar</button>
+            <button id="save-rgb" class="secondary">Aplicar e salvar</button>
+          </div>
+          <p id="rgb-msg" class="msg"></p>
+        </div>
+        <div class="card hint">
+          <h3>Como funciona</h3>
+          <p>
+            Brilho, efeito, velocidade e cor vão direto pela interface VIA
+            (<code>0xFF60</code>) do teclado. “Salvar” grava na EEPROM.
+          </p>
+          <p class="muted">
+            Firmware: QMK custom com <code>DEBOUNCE 30</code>, sem factory reset.
+          </p>
+        </div>
+      </section>
+
+      <section id="tab-keymap" class="tab">
+        <div class="card">
+          <div class="keymap-head">
+            <h2>Atalhos</h2>
+            <div id="layer-tabs" class="layer-tabs"></div>
+          </div>
+          <div id="keyboard" class="keyboard"></div>
+          <p class="hint-text">Clique numa tecla para ver e trocar o keycode da layer selecionada.</p>
+        </div>
+        <div class="card" id="key-editor">
+          <h2 id="key-title">Selecione uma tecla</h2>
+          <p id="key-current" class="muted">—</p>
+          <div class="field">
+            <label for="key-search">Buscar keycode</label>
+            <input id="key-search" type="search" placeholder="ex.: Enter, F5, BT Host, RGB…" />
+          </div>
+          <div class="field">
+            <select id="key-select" size="12"></select>
+          </div>
+          <div class="actions">
+            <button id="apply-key" class="primary" disabled>Aplicar keycode</button>
+          </div>
+          <p id="key-msg" class="msg"></p>
+        </div>
+      </section>
+
+      <section id="tab-battery" class="tab">
+        <div class="card battery-card">
+          <h2>Bateria</h2>
+          <div class="battery-number" id="batt-percent">--%</div>
+          <div class="battery-bar"><div id="batt-bar"></div></div>
+          <div class="battery-meta" id="batt-meta">—</div>
+          <div class="actions">
+            <button id="refresh-batt" class="primary">Atualizar</button>
+          </div>
+          <p id="batt-msg" class="msg"></p>
+        </div>
+        <div class="card hint">
+          <h3>Fonte</h3>
+          <p>
+            O firmware custom expõe percentual e tensão por um canal VIA próprio.
+            Se o teclado estiver em Bluetooth e o canal não responder, o app tenta
+            ler a bateria pelo macOS.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <script src="main.js"></script>
+  </body>
+</html>

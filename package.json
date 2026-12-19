@@ -1,0 +1,15 @@
+{
+  "name": "keychron-control",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tauri app to control Keychron K3 Pro lighting, keymap and battery over VIA",
+  "license": "MIT",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}
