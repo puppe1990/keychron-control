@@ -1,3 +1,6 @@
+#[path = "../protocol.rs"]
+mod protocol;
+
 #[path = "../via.rs"]
 mod via;
 

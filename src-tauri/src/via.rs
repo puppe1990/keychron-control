@@ -1,30 +1,119 @@
+use crate::protocol::{self, Transport};
 use hidapi::{HidApi, HidDevice};
-use serde::{Deserialize, Serialize};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Mutex, OnceLock};
 
-static HID_LOCK: Mutex<()> = Mutex::new(());
-
-fn lock() -> MutexGuard<'static, ()> {
-    HID_LOCK.lock().unwrap_or_else(|e| e.into_inner())
-}
+pub use crate::protocol::{Battery, RgbPatch, RgbState};
 
 const VID: u16 = 0x3434;
 const PID: u16 = 0x0230;
 const VENDOR_USAGE_PAGE: u16 = 0xFF60;
 
-fn open() -> Result<HidDevice, String> {
-    let api = HidApi::new().map_err(|e| format!("HID: {e}"))?;
-    let path = api
+#[derive(Debug, Clone)]
+enum Request {
+    Version,
+    Layers,
+    RgbGet,
+    RgbSet(RgbPatch),
+    KeyGet { layer: u8, row: u8, col: u8 },
+    KeySet { layer: u8, row: u8, col: u8, keycode: u16 },
+    Dump { layer: u8 },
+    Battery,
+}
+
+#[derive(Debug)]
+enum Value {
+    Version(u16),
+    Layers(u8),
+    Rgb(RgbState),
+    Key(u16),
+    Dump(Vec<Vec<u16>>),
+    Battery(Battery),
+}
+
+struct Job {
+    request: Request,
+    reply: Sender<Result<Value, String>>,
+}
+
+fn worker() -> &'static Mutex<Sender<Job>> {
+    static TX: OnceLock<Mutex<Sender<Job>>> = OnceLock::new();
+    TX.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<Job>();
+        std::thread::Builder::new()
+            .name("hid-worker".into())
+            .spawn(move || {
+                let mut api: Option<HidApi> = None;
+                let mut dev: Option<HidDevice> = None;
+                while let Ok(job) = rx.recv() {
+                    let result = handle(job.request, &mut api, &mut dev);
+                    let _ = job.reply.send(result);
+                }
+            })
+            .expect("não foi possível criar a thread HID");
+        Mutex::new(tx)
+    })
+}
+
+fn request(req: Request) -> Result<Value, String> {
+    let (tx, rx) = mpsc::channel();
+    worker()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .send(Job { request: req, reply: tx })
+        .map_err(|_| "worker HID indisponível".to_string())?;
+    rx.recv()
+        .map_err(|_| "worker HID não respondeu".to_string())?
+}
+
+fn reopen(api: &mut Option<HidApi>, dev: &mut Option<HidDevice>) -> Result<(), String> {
+    *dev = None;
+
+    let hid = HidApi::new().map_err(|e| format!("HID: {e}"))?;
+    let path = hid
         .device_list()
         .find(|d| {
             d.vendor_id() == VID && d.product_id() == PID && d.usage_page() == VENDOR_USAGE_PAGE
         })
         .map(|d| d.path().to_owned())
         .ok_or_else(|| "Keychron K3 Pro (interface VIA 0xFF60) não encontrado".to_string())?;
-    api.open_path(&path).map_err(|e| format!("open: {e}"))
+    let device = hid.open_path(&path).map_err(|e| format!("open: {e}"))?;
+
+    *api = Some(hid);
+    *dev = Some(device);
+    Ok(())
 }
 
-fn send(dev: &HidDevice, cmd: &[u8]) -> Result<Vec<u8>, String> {
+fn handle(
+    req: Request,
+    api: &mut Option<HidApi>,
+    dev: &mut Option<HidDevice>,
+) -> Result<Value, String> {
+    let mut last_error = String::new();
+
+    for _ in 0..2 {
+        if dev.is_none() {
+            if let Err(e) = reopen(api, dev) {
+                last_error = e;
+                continue;
+            }
+        }
+
+        let device = dev.as_ref().expect("device aberto");
+        match execute(&req, device) {
+            Ok(value) => return Ok(value),
+            Err(e) => {
+                last_error = e;
+                *dev = None;
+                *api = None;
+            }
+        }
+    }
+
+    Err(last_error)
+}
+
+fn hid_send(dev: &HidDevice, cmd: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = [0u8; 33];
     out[0] = 0x00;
     let n = cmd.len().min(32);
@@ -40,156 +129,14 @@ fn send(dev: &HidDevice, cmd: &[u8]) -> Result<Vec<u8>, String> {
     Ok(buf[..n].to_vec())
 }
 
-pub fn protocol_version() -> Result<u16, String> {
-    let _guard = lock();
-    let dev = open()?;
-    let r = send(&dev, &[0x01])?;
-    if r.len() < 3 {
-        return Err("resposta curta".into());
+struct HidTransport<'a> {
+    dev: &'a HidDevice,
+}
+
+impl Transport for HidTransport<'_> {
+    fn send(&mut self, cmd: &[u8]) -> Result<Vec<u8>, String> {
+        hid_send(self.dev, cmd)
     }
-    Ok((r[1] as u16) << 8 | r[2] as u16)
-}
-
-pub fn layer_count() -> Result<u8, String> {
-    let _guard = lock();
-    let dev = open()?;
-    let r = send(&dev, &[0x11])?;
-    r.get(1).copied().ok_or_else(|| "resposta curta".into())
-}
-
-fn read_keycode(dev: &HidDevice, layer: u8, row: u8, col: u8) -> Result<u16, String> {
-    let r = send(dev, &[0x04, layer, row, col])?;
-    if r.len() < 6 {
-        return Err("resposta curta".into());
-    }
-    Ok((r[4] as u16) << 8 | r[5] as u16)
-}
-
-pub fn get_keycode(layer: u8, row: u8, col: u8) -> Result<u16, String> {
-    let _guard = lock();
-    let dev = open()?;
-    read_keycode(&dev, layer, row, col)
-}
-
-pub fn set_keycode(layer: u8, row: u8, col: u8, keycode: u16) -> Result<u16, String> {
-    let _guard = lock();
-    let dev = open()?;
-    send(
-        &dev,
-        &[0x05, layer, row, col, (keycode >> 8) as u8, keycode as u8],
-    )?;
-    read_keycode(&dev, layer, row, col)
-}
-
-pub fn dump_keymap(layer: u8) -> Result<Vec<Vec<u16>>, String> {
-    let _guard = lock();
-    let dev = open()?;
-
-    // 6 rows x 16 cols x 2 bytes = 192 bytes per layer.
-    let total = 6 * 16 * 2;
-    let base = (layer as u16) * total as u16;
-    let mut bytes = Vec::with_capacity(total);
-
-    let mut offset = 0u16;
-    while offset < total as u16 {
-        let size = (total as u16 - offset).min(28);
-        let addr = base + offset;
-        let r = send(
-            &dev,
-            &[0x12, (addr >> 8) as u8, addr as u8, size as u8],
-        )?;
-        let start = 4; // [cmd, high, low, size, data...]
-        let end = start + size as usize;
-        if r.len() < end {
-            return Err("resposta curta no dump".into());
-        }
-        bytes.extend_from_slice(&r[start..end]);
-        offset += size;
-    }
-
-    let mut rows = vec![vec![0u16; 16]; 6];
-    for (row, row_values) in rows.iter_mut().enumerate() {
-        for (col, value) in row_values.iter_mut().enumerate() {
-            let i = (row * 16 + col) * 2;
-            *value = (bytes[i] as u16) << 8 | bytes[i + 1] as u16;
-        }
-    }
-    Ok(rows)
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct RgbState {
-    pub brightness: u8,
-    pub effect: u8,
-    pub speed: u8,
-    pub hue: u8,
-    pub sat: u8,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct RgbPatch {
-    pub brightness: Option<u8>,
-    pub effect: Option<u8>,
-    pub speed: Option<u8>,
-    pub hue: Option<u8>,
-    pub sat: Option<u8>,
-    pub save: Option<bool>,
-}
-
-fn read_rgb(dev: &HidDevice) -> Result<RgbState, String> {
-    let get = |value_id: u8| -> Result<u8, String> {
-        let r = send(dev, &[0x08, 0x03, value_id])?;
-        r.get(3).copied().ok_or_else(|| "resposta curta".into())
-    };
-    let brightness = get(1)?;
-    let effect = get(2)?;
-    let speed = get(3)?;
-    let color = send(dev, &[0x08, 0x03, 0x04])?;
-    Ok(RgbState {
-        brightness,
-        effect,
-        speed,
-        hue: color.get(3).copied().unwrap_or(0),
-        sat: color.get(4).copied().unwrap_or(0),
-    })
-}
-
-pub fn rgb_get() -> Result<RgbState, String> {
-    let _guard = lock();
-    let dev = open()?;
-    read_rgb(&dev)
-}
-
-pub fn rgb_set(patch: &RgbPatch) -> Result<RgbState, String> {
-    let _guard = lock();
-    let dev = open()?;
-    if let Some(v) = patch.brightness {
-        send(&dev, &[0x07, 0x03, 0x01, v])?;
-    }
-    if let Some(v) = patch.effect {
-        send(&dev, &[0x07, 0x03, 0x02, v])?;
-    }
-    if let Some(v) = patch.speed {
-        send(&dev, &[0x07, 0x03, 0x03, v])?;
-    }
-    if patch.hue.is_some() || patch.sat.is_some() {
-        let current = read_rgb(&dev).unwrap_or_default();
-        let hue = patch.hue.unwrap_or(current.hue);
-        let sat = patch.sat.unwrap_or(current.sat);
-        send(&dev, &[0x07, 0x03, 0x04, hue, sat])?;
-    }
-    if patch.save.unwrap_or(false) {
-        send(&dev, &[0x09, 0x03])?;
-    }
-    read_rgb(&dev)
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Battery {
-    pub percent: u8,
-    pub millivolts: u16,
-    pub available: bool,
-    pub source: String,
 }
 
 fn battery_from_macos() -> Option<u8> {
@@ -213,43 +160,109 @@ fn battery_from_macos() -> Option<u8> {
     None
 }
 
-pub fn battery() -> Result<Battery, String> {
-    let via = (|| -> Result<Battery, String> {
-        let _guard = lock();
-        let dev = open()?;
-        let p = send(&dev, &[0x08, 0x00, 0x01])?;
-        if p.first() == Some(&0xff) {
-            return Err("canal de bateria não suportado".into());
-        }
-        let percent = p.get(3).copied().unwrap_or(0);
-        let v = send(&dev, &[0x08, 0x00, 0x02])?;
-        let millivolts = v.get(3).copied().unwrap_or(0) as u16
-            | ((v.get(4).copied().unwrap_or(0) as u16) << 8);
-        Ok(Battery {
-            percent,
-            millivolts,
-            available: true,
-            source: "VIA".into(),
-        })
-    })();
-
-    if let Ok(b) = via {
-        return Ok(b);
-    }
-
+fn fallback_battery() -> Battery {
     if let Some(percent) = battery_from_macos() {
-        return Ok(Battery {
+        return Battery {
             percent,
             millivolts: 0,
             available: true,
             source: "macOS".into(),
-        });
+        };
     }
-
-    Ok(Battery {
+    Battery {
         percent: 0,
         millivolts: 0,
         available: false,
         source: "none".into(),
-    })
+    }
+}
+
+fn execute(req: &Request, dev: &HidDevice) -> Result<Value, String> {
+    let mut t = HidTransport { dev };
+
+    match req {
+        Request::Version => protocol::version(&mut t).map(Value::Version),
+        Request::Layers => protocol::layers(&mut t).map(Value::Layers),
+        Request::RgbGet => protocol::rgb_get(&mut t).map(Value::Rgb),
+        Request::RgbSet(patch) => protocol::rgb_set(&mut t, patch).map(Value::Rgb),
+        Request::KeyGet { layer, row, col } => {
+            protocol::get_keycode(&mut t, *layer, *row, *col).map(Value::Key)
+        }
+        Request::KeySet {
+            layer,
+            row,
+            col,
+            keycode,
+        } => protocol::set_keycode(&mut t, *layer, *row, *col, *keycode).map(Value::Key),
+        Request::Dump { layer } => protocol::dump_keymap(&mut t, *layer).map(Value::Dump),
+        Request::Battery => {
+            let battery = protocol::battery(&mut t)?;
+            Ok(Value::Battery(if battery.available {
+                battery
+            } else {
+                fallback_battery()
+            }))
+        }
+    }
+}
+
+pub fn protocol_version() -> Result<u16, String> {
+    match request(Request::Version)? {
+        Value::Version(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn layer_count() -> Result<u8, String> {
+    match request(Request::Layers)? {
+        Value::Layers(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn get_keycode(layer: u8, row: u8, col: u8) -> Result<u16, String> {
+    match request(Request::KeyGet { layer, row, col })? {
+        Value::Key(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn set_keycode(layer: u8, row: u8, col: u8, keycode: u16) -> Result<u16, String> {
+    match request(Request::KeySet {
+        layer,
+        row,
+        col,
+        keycode,
+    })? {
+        Value::Key(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn dump_keymap(layer: u8) -> Result<Vec<Vec<u16>>, String> {
+    match request(Request::Dump { layer })? {
+        Value::Dump(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn rgb_get() -> Result<RgbState, String> {
+    match request(Request::RgbGet)? {
+        Value::Rgb(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn rgb_set(patch: &RgbPatch) -> Result<RgbState, String> {
+    match request(Request::RgbSet(patch.clone()))? {
+        Value::Rgb(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
+}
+
+pub fn battery() -> Result<Battery, String> {
+    match request(Request::Battery)? {
+        Value::Battery(v) => Ok(v),
+        _ => Err("resposta inesperada".into()),
+    }
 }

@@ -49,9 +49,22 @@ src-tauri/target/release/bundle/dmg/
 - RGB: canal custom `3`; value ids `1` brilho, `2` efeito, `3` velocidade,
   `4` cor (hue/sat); `save=0x09`.
 - Bateria: canal custom `0`; value `1` percentual, `2` tensão em mV (LE).
-- Comandos Tauri são `async` com `spawn_blocking` + um `Mutex` global de HID,
-  para não bloquear a thread da UI.
+- Worker HID dedicado (thread fixa) mantém `HidApi`/device abertos; comandos
+  Tauri `async` (`spawn_blocking`) enviam jobs para ele. Evita re-enumerar HID
+  a cada chamada (crash do hidapi no macOS).
 - O dump do keymap só acontece ao abrir a aba **Atalhos**.
+
+## Testes
+
+```bash
+cd src-tauri
+cargo test
+```
+
+9 testes de protocolo com um `MockTransport` (sem hardware): versão, layers,
+get/set de keycode, dump em 7 chunks, RGB get/set e bateria.
+O teste do `rgb_set` pegou um bug real: 4 leituras extras mesmo com hue/sat
+já informados.
 
 ## Licença
 
