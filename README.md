@@ -5,7 +5,8 @@ the VIA raw HID interface (`usagePage 0xFF60`).
 
 - **Lighting:** brightness, effect (22 stock modes + the custom **Grêmio** mode 23),
   speed and color — apply and save to EEPROM. Hex color field and **live preview**
-  (RAM) while you edit; **Apply & save** persists. In the Grêmio effect the blue
+  (RAM) while you edit; **Apply & save** persists. The color's brightness value
+  drives the brightness slider (`#000000` = off). In the Grêmio effect the blue
   band follows the color picker; the white is warm and the black is fixed.
 - **Shortcuts:** visual keymap editor for 4 layers (Mac base/Fn, Win base/Fn),
   keycode search and write with readback.

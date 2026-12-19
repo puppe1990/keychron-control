@@ -310,6 +310,18 @@ function hexToHueSat(hex) {
   return [Math.round((h / 360) * 255), Math.round(s * 255)];
 }
 
+function hexToHsv(hex) {
+  const m = hex.replace("#", "");
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m.slice(i, i + 2), 16));
+  return rgbToHsv(r, g, b);
+}
+
+function applyColorValueToBrightness() {
+  const [, , v] = hexToHsv($("color").value);
+  $("brightness").value = String(Math.round(v * 255));
+  updateRangeLabels();
+}
+
 function updateRangeLabels() {
   $("brightness-val").textContent = $("brightness").value;
   $("speed-val").textContent = $("speed").value;
@@ -667,12 +679,14 @@ async function init() {
   $("effect").onchange = scheduleRgbPreview;
   $("color").oninput = () => {
     $("color-hex").value = $("color").value.toUpperCase();
+    applyColorValueToBrightness();
     scheduleRgbPreview();
   };
   $("color-hex").oninput = () => {
     const m = $("color-hex").value.trim().replace(/^#/, "");
     if (/^[0-9a-fA-F]{6}$/.test(m)) {
       $("color").value = `#${m.toLowerCase()}`;
+      applyColorValueToBrightness();
       scheduleRgbPreview();
     } else {
       state.rgbDirty = true;
@@ -683,6 +697,7 @@ async function init() {
     if (/^[0-9a-fA-F]{6}$/.test(m)) {
       $("color-hex").value = `#${m.toUpperCase()}`;
       $("color").value = `#${m.toLowerCase()}`;
+      applyColorValueToBrightness();
       scheduleRgbPreview();
     } else {
       $("color-hex").value = $("color").value.toUpperCase();
