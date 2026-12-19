@@ -48,6 +48,17 @@ h1 { margin: 0; font-size: 19px; letter-spacing: .2px; }
 .status.ok .dot { background: var(--ok); box-shadow: 0 0 10px rgba(61,220,132,.5); }
 .status.err .dot { background: var(--err); }
 
+.header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.locale {
+  width: auto;
+  padding: 7px 10px;
+  font-size: 12px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
 .tabs { display: flex; gap: 6px; background: var(--card); padding: 4px; border-radius: 10px; border: 1px solid var(--line); }
 .tabs button {
   background: transparent; border: 0; color: var(--muted);
@@ -152,4 +163,5 @@ button:disabled { opacity: .45; cursor: default; }
 @media (max-width: 980px) {
   #tab-lighting.active, #tab-keymap.active, #tab-battery.active { grid-template-columns: 1fr; }
   header { flex-direction: column; align-items: flex-start; }
+  .header-right { width: 100%; justify-content: space-between; }
 }

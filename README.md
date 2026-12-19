@@ -1,29 +1,31 @@
 # Keychron Control
 
-App desktop em **Tauri 2** para controlar o Keychron K3 Pro ANSI RGB pela
-interface VIA (raw HID, `usagePage 0xFF60`):
+Desktop app built with **Tauri 2** to control the Keychron K3 Pro ANSI RGB over
+the VIA raw HID interface (`usagePage 0xFF60`).
 
-- **Iluminação:** brilho, efeito (22 modos), velocidade e cor — aplicar e salvar na EEPROM.
-- **Atalhos:** editor visual do keymap, 4 layers (Mac base/Fn, Win base/Fn), busca de
-  keycode e aplicação com readback.
-- **Bateria:** percentual, barra e tensão (mV) via canal VIA custom do firmware.
-- **Status:** conexão, versão do protocolo VIA e número de layers.
+- **Lighting:** brightness, effect (22 modes), speed and color — apply and save to EEPROM.
+- **Shortcuts:** visual keymap editor for 4 layers (Mac base/Fn, Win base/Fn),
+  keycode search and write with readback.
+- **Battery:** percentage, bar and voltage (mV) through the firmware's custom VIA channel.
+- **Status:** connection, VIA protocol version and layer count.
+- **i18n:** English and Portuguese (pt-BR). Follows the system language on first
+  run and remembers the choice (`localStorage`).
 
-![Iluminação](docs/lighting.png)
+![Lighting](docs/lighting.png)
 
-## Requisitos
+## Requirements
 
-- macOS (testado). Tauri também roda em Windows/Linux; o acesso HID usa `hidapi`.
-- Node.js 18+ e Rust (stable).
-- Teclado Keychron K3 Pro ANSI RGB.
-- Para a leitura de bateria via VIA: firmware custom com o canal de bateria
+- macOS (tested). Tauri also runs on Windows/Linux; HID access uses `hidapi`.
+- Node.js 18+ and Rust (stable).
+- Keychron K3 Pro ANSI RGB.
+- For battery over VIA: custom firmware with the battery channel
   ([keychron-k3-pro-fix](https://github.com/puppe1990/keychron-k3-pro-fix)).
-  Edição de keymap e RGB funcionam com o firmware original também.
+  Keymap and RGB editing also work with the stock firmware.
 
-## Rodar
+## Run
 
 ```bash
-# NODE_ENV=production pode omitir devDependencies; --include=dev evita isso
+# NODE_ENV=production may omit devDependencies; --include=dev avoids that
 npm install --include=dev
 npm run dev
 ```
@@ -34,38 +36,40 @@ npm run dev
 npm run build
 ```
 
-O `.app` e o `.dmg` ficam em:
+The `.app` and `.dmg` are written to:
 
 ```
 src-tauri/target/release/bundle/macos/Keychron Control.app
 src-tauri/target/release/bundle/dmg/
 ```
 
-## Como funciona
+## How it works
 
-- `hidapi` abre a interface vendor `0xFF60` (VID `0x3434`, PID `0x0230`) e fala
-  o protocolo VIA.
-- Keymap: `get=0x04`, `set=0x05`, dump em bloco via `get_buffer=0x12`.
-- RGB: canal custom `3`; value ids `1` brilho, `2` efeito, `3` velocidade,
-  `4` cor (hue/sat); `save=0x09`.
-- Bateria: canal custom `0`; value `1` percentual, `2` tensão em mV (LE).
-- Worker HID dedicado (thread fixa) mantém `HidApi`/device abertos; comandos
-  Tauri `async` (`spawn_blocking`) enviam jobs para ele. Evita re-enumerar HID
-  a cada chamada (crash do hidapi no macOS).
-- O dump do keymap só acontece ao abrir a aba **Atalhos**.
+- `hidapi` opens the vendor interface `0xFF60` (VID `0x3434`, PID `0x0230`) and
+  speaks the VIA protocol.
+- Keymap: `get=0x04`, `set=0x05`, bulk dump via `get_buffer=0x12`.
+- RGB: custom channel `3`; value ids `1` brightness, `2` effect, `3` speed,
+  `4` color (hue/sat); `save=0x09`.
+- Battery: custom channel `0`; value `1` percentage, `2` voltage in mV (LE).
+- A dedicated HID worker thread keeps `HidApi`/device open; async Tauri commands
+  (`spawn_blocking`) send jobs to it. This avoids re-enumerating HID on every
+  call (which crashed inside hidapi on macOS).
+- The keymap dump only happens when the **Shortcuts** tab is opened.
+- i18n lives in `ui/i18n.js` with `en` and `pt-BR` dictionaries; the selected
+  locale is stored in `localStorage`.
 
-## Testes
+## Tests
 
 ```bash
 cd src-tauri
 cargo test
 ```
 
-9 testes de protocolo com um `MockTransport` (sem hardware): versão, layers,
-get/set de keycode, dump em 7 chunks, RGB get/set e bateria.
-O teste do `rgb_set` pegou um bug real: 4 leituras extras mesmo com hue/sat
-já informados.
+9 protocol tests with a `MockTransport` (no hardware): version, layers, keycode
+get/set, 7-chunk dump, RGB get/set and battery.
+The `rgb_set` test caught a real bug: 4 extra reads even when hue/sat were
+already provided.
 
-## Licença
+## License
 
-MIT — veja [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).

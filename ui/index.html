@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -14,76 +14,77 @@
           <h1>Keychron Control</h1>
           <div id="status" class="status">
             <span class="dot"></span>
-            <span id="status-text">conectando…</span>
+            <span id="status-text" data-i18n="status.connecting">connecting…</span>
           </div>
         </div>
       </div>
-      <nav class="tabs" id="tabs">
-        <button data-tab="lighting" class="active">Iluminação</button>
-        <button data-tab="keymap">Atalhos</button>
-        <button data-tab="battery">Bateria</button>
-      </nav>
+      <div class="header-right">
+        <select id="locale" class="locale" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="pt-BR">PT-BR</option>
+        </select>
+        <nav class="tabs" id="tabs">
+          <button data-tab="lighting" class="active" data-i18n="tab.lighting">Lighting</button>
+          <button data-tab="keymap" data-i18n="tab.keymap">Shortcuts</button>
+          <button data-tab="battery" data-i18n="tab.battery">Battery</button>
+        </nav>
+      </div>
     </header>
 
     <main>
       <section id="tab-lighting" class="tab active">
         <div class="card">
-          <h2>Iluminação</h2>
+          <h2 data-i18n="light.title">Lighting</h2>
           <div class="field">
-            <label for="brightness">Brilho <span id="brightness-val" class="val"></span></label>
+            <label for="brightness"><span data-i18n="light.brightness">Brightness</span> <span id="brightness-val" class="val"></span></label>
             <input id="brightness" type="range" min="0" max="255" step="1" />
           </div>
           <div class="field">
-            <label for="effect">Efeito</label>
+            <label for="effect" data-i18n="light.effect">Effect</label>
             <select id="effect"></select>
           </div>
           <div class="field" id="speed-field">
-            <label for="speed">Velocidade <span id="speed-val" class="val"></span></label>
+            <label for="speed"><span data-i18n="light.speed">Speed</span> <span id="speed-val" class="val"></span></label>
             <input id="speed" type="range" min="0" max="255" step="1" />
           </div>
           <div class="field" id="color-field">
-            <label for="color">Cor</label>
+            <label for="color" data-i18n="light.color">Color</label>
             <input id="color" type="color" value="#ff0000" />
           </div>
           <div class="actions">
-            <button id="apply-rgb" class="primary">Aplicar</button>
-            <button id="save-rgb" class="secondary">Aplicar e salvar</button>
+            <button id="apply-rgb" class="primary" data-i18n="light.apply">Apply</button>
+            <button id="save-rgb" class="secondary" data-i18n="light.applySave">Apply &amp; save</button>
           </div>
           <p id="rgb-msg" class="msg"></p>
         </div>
         <div class="card hint">
-          <h3>Como funciona</h3>
-          <p>
-            Brilho, efeito, velocidade e cor vão direto pela interface VIA
-            (<code>0xFF60</code>) do teclado. “Salvar” grava na EEPROM.
-          </p>
-          <p class="muted">
-            Firmware: QMK custom com <code>DEBOUNCE 30</code>, sem factory reset.
-          </p>
+          <h3 data-i18n="hint.title">How it works</h3>
+          <p data-i18n="hint.text">Brightness, effect, speed and color go straight through the keyboard's VIA interface (0xFF60). “Save” writes to EEPROM.</p>
+          <p class="muted" data-i18n="hint.firmware">Firmware: custom QMK with DEBOUNCE 30, no factory reset.</p>
         </div>
       </section>
 
       <section id="tab-keymap" class="tab">
         <div class="card">
           <div class="keymap-head">
-            <h2>Atalhos</h2>
+            <h2 data-i18n="keymap.title">Shortcuts</h2>
             <div id="layer-tabs" class="layer-tabs"></div>
           </div>
           <div id="keyboard" class="keyboard"></div>
-          <p class="hint-text">Clique numa tecla para ver e trocar o keycode da layer selecionada.</p>
+          <p class="hint-text" data-i18n="keymap.hint">Click a key to view and change the keycode for the selected layer.</p>
         </div>
         <div class="card" id="key-editor">
-          <h2 id="key-title">Selecione uma tecla</h2>
+          <h2 id="key-title" data-i18n="keymap.selectKey">Select a key</h2>
           <p id="key-current" class="muted">—</p>
           <div class="field">
-            <label for="key-search">Buscar keycode</label>
-            <input id="key-search" type="search" placeholder="ex.: Enter, F5, BT Host, RGB…" />
+            <label for="key-search" data-i18n="keymap.search">Search keycode</label>
+            <input id="key-search" type="search" data-i18n-placeholder="keymap.searchPlaceholder" placeholder="e.g. Enter, F5, BT Host, RGB…" />
           </div>
           <div class="field">
             <select id="key-select" size="12"></select>
           </div>
           <div class="actions">
-            <button id="apply-key" class="primary" disabled>Aplicar keycode</button>
+            <button id="apply-key" class="primary" disabled data-i18n="keymap.apply">Apply keycode</button>
           </div>
           <p id="key-msg" class="msg"></p>
         </div>
@@ -91,26 +92,23 @@
 
       <section id="tab-battery" class="tab">
         <div class="card battery-card">
-          <h2>Bateria</h2>
+          <h2 data-i18n="battery.title">Battery</h2>
           <div class="battery-number" id="batt-percent">--%</div>
           <div class="battery-bar"><div id="batt-bar"></div></div>
           <div class="battery-meta" id="batt-meta">—</div>
           <div class="actions">
-            <button id="refresh-batt" class="primary">Atualizar</button>
+            <button id="refresh-batt" class="primary" data-i18n="battery.refresh">Refresh</button>
           </div>
           <p id="batt-msg" class="msg"></p>
         </div>
         <div class="card hint">
-          <h3>Fonte</h3>
-          <p>
-            O firmware custom expõe percentual e tensão por um canal VIA próprio.
-            Se o teclado estiver em Bluetooth e o canal não responder, o app tenta
-            ler a bateria pelo macOS.
-          </p>
+          <h3 data-i18n="battery.sourceTitle">Source</h3>
+          <p data-i18n="battery.sourceText">The custom firmware exposes percentage and voltage through a VIA channel. If the keyboard is on Bluetooth and that channel doesn't answer, the app falls back to macOS.</p>
         </div>
       </section>
     </main>
 
+    <script src="i18n.js"></script>
     <script src="main.js"></script>
   </body>
 </html>
