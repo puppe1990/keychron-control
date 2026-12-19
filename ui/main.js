@@ -332,6 +332,37 @@ async function loadRgb() {
   }
 }
 
+function rgbEquals(a, b) {
+  return (
+    a &&
+    b &&
+    a.brightness === b.brightness &&
+    a.effect === b.effect &&
+    a.speed === b.speed &&
+    a.hue === b.hue &&
+    a.sat === b.sat
+  );
+}
+
+function rgbControlsFocused() {
+  const el = document.activeElement;
+  return el && ["brightness", "effect", "speed", "color"].includes(el.id);
+}
+
+async function pollRgb() {
+  // VIA has no push events for lighting: poll the device state so changes made
+  // with the keyboard's own keys (Fn+Q/Fn+W/...) show up in the app.
+  if (rgbControlsFocused()) return;
+  try {
+    const rgb = await call("rgb_get");
+    if (!rgbEquals(state.rgb, rgb)) {
+      applyRgbToControls(rgb);
+    }
+  } catch {
+    // Disconnected keyboard: the status poll reports it.
+  }
+}
+
 async function applyRgb(save) {
   const [hue, sat] = hexToHueSat($("color").value);
   const patch = {
@@ -608,6 +639,7 @@ async function init() {
   await Promise.allSettled([refreshStatus(), loadRgb(), loadBattery()]);
   setInterval(refreshStatus, 10000);
   setInterval(loadBattery, 30000);
+  setInterval(pollRgb, 1500);
 }
 
 window.addEventListener("DOMContentLoaded", init);
