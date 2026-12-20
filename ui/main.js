@@ -25,6 +25,7 @@ const EFFECTS = [
   [21, "Splash"],
   [22, "Solid Splash"],
   [23, "Grêmio"],
+  [24, "Laranja"],
 ];
 
 const CATALOG = [];

@@ -3,11 +3,14 @@
 Desktop app built with **Tauri 2** to control the Keychron K3 Pro ANSI RGB over
 the VIA raw HID interface (`usagePage 0xFF60`).
 
-- **Lighting:** brightness, effect (22 stock modes + the custom **Grêmio** mode 23),
-  speed and color — apply and save to EEPROM. Hex color field and **live preview**
-  (RAM) while you edit; **Apply & save** persists. The color's brightness value
-  drives the brightness slider (`#000000` = off). In the Grêmio effect the three
-  bands are shades of the selected blue (light, base, deep); no white/black bands.
+- **Lighting:** brightness, effect (22 stock modes + the custom **Grêmio** mode 23
+  and **Laranja** mode 24), speed and color — apply and save to EEPROM. Hex color
+  field and **live preview** (RAM) while you edit; **Apply & save** persists. The
+  color's brightness value drives the brightness slider (`#000000` = off). In the
+  Grêmio effect the three bands are shades of the selected blue (light, base,
+  deep); no white/black bands. The Laranja effect is a smooth diagonal orange
+  gradient (deep, orange, light) with a fixed palette; brightness and speed still
+  apply.
 - **Shortcuts:** visual keymap editor for 4 layers (Mac base/Fn, Win base/Fn),
   keycode search and write with readback.
 - **Battery:** percentage, bar and voltage (mV) through the firmware's custom VIA channel.
@@ -22,8 +25,9 @@ the VIA raw HID interface (`usagePage 0xFF60`).
 - macOS (tested). Tauri also runs on Windows/Linux; HID access uses `hidapi`.
 - Node.js 18+ and Rust (stable).
 - Keychron K3 Pro ANSI RGB.
-- For battery, the Grêmio mode 23 and the per-LED debug channels: custom
-  firmware ([keychron-k3-pro-fix](https://github.com/puppe1990/keychron-k3-pro-fix)).
+- For battery, the Grêmio (23) and Laranja (24) modes and the per-LED debug
+  channels: custom firmware
+  ([keychron-k3-pro-fix](https://github.com/puppe1990/keychron-k3-pro-fix)).
   Keymap and the 22 stock RGB modes also work with the stock firmware.
 
 ## Run
@@ -77,6 +81,14 @@ blue (hue/sat plus the brightness slider); the effect derives the lighter
 (sat 2/3) and deeper (value 3/5) blues. Select effect `23`, pick the base blue,
 then **Apply** (RAM) or **Apply & save** (EEPROM). A DFU firmware flash resets
 the VIA EEPROM, so reapply and save after flashing.
+
+## Laranja effect (mode 24)
+
+Custom firmware only. A continuous diagonal orange gradient — deep orange
+(`#B03A00`), orange (`#FF7300`) and light orange (`#FFBE55`) — scrolls across the
+matrix (triangle wave over a 360-step diagonal cycle). The palette is fixed; the
+brightness slider scales it and speed controls the scroll. Select effect `24`,
+then **Apply** (RAM) or **Apply & save** (EEPROM).
 
 ## CLI
 

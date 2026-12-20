@@ -81,6 +81,7 @@
       "effect.21": "Splash",
       "effect.22": "Solid Splash",
       "effect.23": "Grêmio (3 blues)",
+      "effect.24": "Orange gradient",
     },
     "pt-BR": {
       "tab.lighting": "Iluminação",
@@ -163,6 +164,7 @@
       "effect.21": "Respingo",
       "effect.22": "Respingo sólido",
       "effect.23": "Grêmio (3 azuis)",
+      "effect.24": "Gradiente laranja",
     },
   };
 
